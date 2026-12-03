@@ -1,80 +1,359 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Calendar</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="refresh" content="900" />
-  <style>
-    :root {
-      /* Increase this until the Day/Week/Month bar is fully gone */
-      --crop-top: 120px;
+<meta charset="UTF-8" />
+<title>Calendar</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* ============ BRAND SETTINGS — tweak colors here ============ */
+  :root {
+    --navy:       #0b2545;   /* primary */
+    --navy-deep:  #071a33;
+    --red:        #c8102e;   /* accent */
+    --gold:       #c9a54a;   /* subtle highlight */
+    --paper:      #f6f4ef;   /* page background */
+    --card:       #ffffff;
+    --ink:        #1b2433;
+    --muted:      #6b7385;
+    --line:       #dcd8cf;
 
-      /* Optional: block the hamburger zone (top-left) */
-      --block-width: 340px;
-      --block-height: 220px;
-    }
+    --serif: "Libre Baskerville", Georgia, "Times New Roman", serif;
+    --sans:  "Source Sans 3", "Segoe UI", Roboto, system-ui, sans-serif;
+  }
+  /* ============================================================ */
 
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-    }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: var(--paper); color: var(--ink);
+    font-family: var(--sans);
+    cursor: none;                 /* hide mouse on the display */
+  }
+  body { display: grid; grid-template-columns: minmax(380px, 30vw) 1fr; }
 
-    /* Move the iframe up to hide the header UI */
-    iframe {
-      position: absolute;
-      top: calc(-1 * var(--crop-top));
-      left: 0;
-      width: 100vw;
-      height: calc(100vh + var(--crop-top));
-      border: 0;
-      display: block;
-    }
+  /* ---------- Left panel: brand, clock, today ---------- */
+  .side {
+    background: var(--navy); color: #fff;
+    display: flex; flex-direction: column;
+    padding: 3.2vh 2.4vw 2.4vh;
+    position: relative; overflow: hidden;
+    border-right: 6px solid var(--red);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand img { max-height: 7vh; max-width: 100%; }
+  .wordmark {
+    font-family: var(--serif); font-weight: 700;
+    font-size: clamp(18px, 1.7vw, 30px); letter-spacing: .14em; line-height: 1.15;
+    text-transform: uppercase;
+  }
+  .wordmark small {
+    display: block; font-family: var(--sans); font-weight: 600;
+    font-size: .48em; letter-spacing: .32em; color: var(--gold); margin-top: 6px;
+  }
+  .rule { height: 3px; width: 64px; background: var(--red); margin: 3vh 0 2.4vh; }
 
-    /* Invisible click-blocker so hamburger/drawer can't be opened */
-    .click-blocker {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: var(--block-width);
-      height: var(--block-height);
-      background: transparent;
-      z-index: 9999;
-    }
-  #todayBadge{
-  position: absolute;
-  right: 18px;
-  top: 18px;
-  z-index: 10000;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: rgb(2,136,209);
-  color: #fff;
-  font: 600 18px/1.1 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-  letter-spacing: 0.2px;
-}
+  .clock {
+    font-family: var(--sans); font-weight: 600;
+    font-size: clamp(56px, 6.6vw, 124px); line-height: 1; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .clock .ampm { font-size: .32em; font-weight: 600; letter-spacing: .06em; margin-left: .3em; color: #c9d3e3; }
+  .date {
+    font-family: var(--serif); font-size: clamp(20px, 1.75vw, 32px);
+    margin-top: 1.4vh; color: #e8edf5;
+  }
 
-  </style>
+  .today-h {
+    margin: 4vh 0 1.6vh; display: flex; align-items: baseline; justify-content: space-between;
+    font-size: clamp(13px, .95vw, 17px); font-weight: 700; letter-spacing: .22em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .today-h span:last-child { color: #9fb0c9; letter-spacing: .08em; font-weight: 600; }
+  .today-list { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 1.2vh; }
+  .t-ev {
+    background: rgba(255,255,255,.06); border-left: 4px solid rgba(255,255,255,.25);
+    padding: 1.3vh 1vw; border-radius: 4px;
+  }
+  .t-ev .time { font-size: clamp(14px, 1vw, 19px); color: #b8c6db; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .t-ev .title { font-size: clamp(18px, 1.35vw, 26px); font-weight: 600; margin-top: 2px; line-height: 1.2; }
+  .t-ev .loc { font-size: clamp(13px, .9vw, 17px); color: #9fb0c9; margin-top: 3px; }
+  .t-ev.now  { background: var(--red); border-left-color: #fff; }
+  .t-ev.now .time, .t-ev.now .loc { color: #ffe1e5; }
+  .t-ev.next { border-left-color: var(--gold); background: rgba(201,165,74,.12); }
+  .t-ev.past { opacity: .45; }
+  .t-ev.cancel .title { text-decoration: line-through; }
+  .badge {
+    display: inline-block; font-size: .7em; font-weight: 700; letter-spacing: .14em;
+    padding: 2px 7px; border-radius: 3px; margin-left: 8px; vertical-align: 2px;
+    background: #fff; color: var(--red);
+  }
+  .t-ev.next .badge { background: var(--gold); color: var(--navy-deep); }
+  .today-list:has(+ #upH) { flex: 0 0 auto; }
+  #upH { margin-top: 3vh; }
+  .up .t-ev { background: transparent; border-left-color: var(--gold); padding: .6vh 1vw; }
+  .up .t-ev .title { font-size: clamp(15px, 1.1vw, 21px); }
+  .empty { color: #9fb0c9; font-family: var(--serif); font-style: italic; font-size: clamp(16px, 1.2vw, 22px); }
+
+  .status { font-size: 12px; color: #7f92ae; margin-top: 1.5vh; }
+  .status.stale { color: #ffb3bd; }
+
+  /* ---------- Right: two-week calendar ---------- */
+  .main { display: flex; flex-direction: column; padding: 3.2vh 2.2vw 2.4vh; min-width: 0; }
+  .main-h { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.8vh; }
+  .main-h h1 {
+    margin: 0; font-family: var(--serif); font-weight: 700; color: var(--navy);
+    font-size: clamp(24px, 2.1vw, 40px);
+  }
+  .main-h .range { color: var(--muted); font-size: clamp(14px, 1vw, 19px); letter-spacing: .06em; text-transform: uppercase; font-weight: 600; }
+
+  .weeks { flex: 1; display: grid; grid-template-rows: auto 1fr auto 1fr; gap: 0; min-height: 0; }
+  .week-label {
+    font-size: clamp(12px, .85vw, 15px); font-weight: 700; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--red); margin: 0 0 .8vh;
+  }
+  .week-label.second { margin-top: 2vh; }
+  .grid {
+    display: grid; grid-template-columns: repeat(5, 1fr) .62fr .62fr; gap: 8px; min-height: 0;
+  }
+  .day {
+    background: var(--card); border: 1px solid var(--line); border-radius: 6px;
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  .day.weekend { background: #efece5; }
+  .day.past { opacity: .5; }
+  .day-h {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: .9vh .7vw .6vh; border-bottom: 1px solid var(--line);
+  }
+  .day-h .dow { font-size: clamp(11px, .8vw, 15px); font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+  .day-h .num { font-family: var(--serif); font-size: clamp(18px, 1.5vw, 28px); color: var(--navy); font-weight: 700; }
+  .day.today { border: 2px solid var(--navy); box-shadow: 0 4px 14px rgba(11,37,69,.18); }
+  .day.today .day-h { background: var(--navy); border-bottom-color: var(--navy); }
+  .day.today .day-h .dow { color: var(--gold); }
+  .day.today .day-h .num { color: #fff; }
+
+  .evs { padding: .6vh .45vw; display: flex; flex-direction: column; gap: .55vh; overflow: hidden; flex: 1; }
+  .ev {
+    border-left: 3px solid var(--navy); background: #eef2f8;
+    padding: .45vh .45vw; border-radius: 3px; line-height: 1.18;
+  }
+  .ev .time { font-size: clamp(11px, .75vw, 14px); color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .ev .title { font-size: clamp(12px, .9vw, 17px); font-weight: 600; color: var(--ink);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ev.allday { background: var(--red); border-left-color: var(--navy-deep); }
+  .ev.allday .title, .ev.allday .time { color: #fff; }
+  .ev.cancel { opacity: .55; }
+  .ev.cancel .title { text-decoration: line-through; }
+  .more { font-size: clamp(11px, .75vw, 14px); color: var(--muted); font-weight: 600; padding-left: 4px; }
+
+  .foot { margin-top: 1.4vh; height: 4px; background: linear-gradient(90deg, var(--navy) 0 70%, var(--red) 70% 100%); border-radius: 2px; }
+</style>
 </head>
 <body>
 
-  <div class="click-blocker"></div>
-<div id="todayBadge"></div>
+<aside class="side">
+  <div class="brand" id="brand">
+    <div class="wordmark">Leadership<br>Institute<small>Since 1979</small></div>
+  </div>
+  <div class="rule"></div>
+  <div class="clock" id="clock">--:--</div>
+  <div class="date" id="date"></div>
 
-  <iframe
-    src="https://open-web-calendar.hosted.quelltext.eu/calendar.html?url=https%3A%2F%2Foutlook.office365.com%2Fowa%2Fcalendar%2F7108e71b7e124f55894362ba501a4560%40leadershipinstitute.org%2Ffe8e4236f49b45a9950ea03e782cbb0f7576720373828280311%2Fcalendar.ics">
-  </iframe>
-  
+  <div class="today-h"><span>Today</span><span id="todayCount"></span></div>
+  <div class="today-list" id="today"></div>
+  <div class="today-h" id="upH"><span>Coming Up</span><span></span></div>
+  <div class="today-list up" id="up"></div>
+  <div class="status" id="status">Loading calendar…</div>
+</aside>
+
+<main class="main">
+  <div class="main-h">
+    <h1>Schedule</h1>
+    <div class="range" id="range"></div>
+  </div>
+  <div class="weeks">
+    <div class="week-label">This Week</div>
+    <div class="grid" id="w0"></div>
+    <div class="week-label second">Next Week</div>
+    <div class="grid" id="w1"></div>
+  </div>
+  <div class="foot"></div>
+</main>
+
 <script>
-  const el = document.getElementById('todayBadge');
-  const d = new Date();
-  const opts = { weekday: 'long', month: 'short', day: 'numeric' };
-  el.textContent = 'TODAY • ' + d.toLocaleDateString(undefined, opts);
-</script>
+/* ======================= SETTINGS ======================= */
+const ICS_URL = "https://outlook.office365.com/owa/calendar/7108e71b7e124f55894362ba501a4560@leadershipinstitute.org/fe8e4236f49b45a9950ea03e782cbb0f7576720373828280311/calendar.ics";
+// Open Web Calendar turns the Outlook feed into JSON (with repeating meetings expanded)
+// and allows browsers to read it.
+const OWC = "https://open-web-calendar.hosted.quelltext.eu/calendar.events.json";
+const LOGO_URL = "";          // optional: URL of a white/reversed LI logo image to replace the text wordmark
+const REFRESH_MIN = 5;        // how often to re-download events
+const RELOAD_HOUR = 3;        // full page reload once a day at this hour (keeps the kiosk fresh)
+const MAX_PER_DAY = 6;        // events shown per day cell before "+N more"
+/* ======================================================== */
 
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York";
+const $ = id => document.getElementById(id);
+let events = [];
+let lastOk = 0;
+
+if (LOGO_URL) $("brand").innerHTML = `<img src="${LOGO_URL}" alt="Leadership Institute">`;
+
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const mondayOf = d => { const x = startOfDay(d); return addDays(x, -((x.getDay() + 6) % 7)); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function fmtTime(d) {
+  let h = d.getHours(), m = d.getMinutes();
+  const ap = h < 12 ? "am" : "pm";
+  h = h % 12 || 12;
+  return m ? `${h}:${pad(m)}${ap}` : `${h}${ap}`;
+}
+
+// Parse a date-only ("2026-12-25") value as local midnight; full ISO as an instant.
+function parseWhen(s) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+  return new Date(s);
+}
+
+function cleanLocation(loc) {
+  const t = loc && (typeof loc === "string" ? loc : loc.text);
+  if (!t) return "";
+  const parts = t.split(/;\s*/).filter(p => p && !/^https?:\/\//i.test(p) && !/microsoft teams/i.test(p));
+  if (parts.length) return parts.join(" · ");
+  return /teams|zoom|https?:/i.test(t) ? "Online" : "";
+}
+
+function normalize(raw) {
+  return raw.map(e => {
+    const start = parseWhen(e.start_date_iso), end = parseWhen(e.end_date_iso);
+    const allDay = /^\d{4}-\d{2}-\d{2}$/.test(e.start_date_iso);
+    const title = (e.text || "(No title)").trim();
+    return {
+      start, end, allDay, title,
+      cancel: /^(canceled|cancelled)\s*:/i.test(title),
+      loc: cleanLocation(e.location),
+    };
+  }).sort((a, b) => (b.allDay - a.allDay) || (a.start - b.start) || a.title.localeCompare(b.title));
+}
+
+function eventsOn(day) {
+  const s = startOfDay(day), e = addDays(s, 1);
+  // all-day events end at midnight of the following day (exclusive)
+  return events.filter(ev => ev.allDay ? (ev.start < e && ev.end > s) : (ev.start >= s && ev.start < e));
+}
+
+async function load() {
+  const from = mondayOf(new Date());
+  const to = addDays(from, 15);
+  const url = `${OWC}?url=${encodeURIComponent(ICS_URL)}&from=${ymd(from)}&to=${ymd(to)}&timezone=${encodeURIComponent(TZ)}`;
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const raw = await r.json();
+    if (!Array.isArray(raw)) throw new Error("bad data");
+    events = normalize(raw);
+    lastOk = Date.now();
+    try { localStorage.setItem("li-cal", JSON.stringify({ t: lastOk, raw })); } catch (_) {}
+  } catch (err) {
+    console.warn("Calendar fetch failed:", err);
+    if (!events.length) {
+      try {
+        const saved = JSON.parse(localStorage.getItem("li-cal") || "null");
+        if (saved) { events = normalize(saved.raw); lastOk = saved.t; }
+      } catch (_) {}
+    }
+  }
+  render();
+}
+
+function renderToday(now) {
+  const list = eventsOn(now);
+  $("todayCount").textContent = list.length ? `${list.length} event${list.length > 1 ? "s" : ""}` : "";
+  if (!list.length) { $("today").innerHTML = `<div class="empty">No events scheduled today.</div>`; return; }
+  const nextEv = list.find(e => !e.allDay && !e.cancel && e.start > now);
+  $("today").innerHTML = list.map(e => {
+    const isNow = !e.allDay && !e.cancel && e.start <= now && (e.end > now || +e.end === +e.start && now - e.start < 15 * 60e3);
+    const isPast = !e.allDay && !isNow && (e.end > e.start ? e.end : e.start) <= now;
+    const cls = ["t-ev", isNow && "now", e === nextEv && "next", isPast && "past", e.cancel && "cancel"].filter(Boolean).join(" ");
+    const time = e.allDay ? "All day" : (+e.end > +e.start ? `${fmtTime(e.start)} – ${fmtTime(e.end)}` : fmtTime(e.start));
+    const badge = isNow ? `<span class="badge">NOW</span>` : e === nextEv ? `<span class="badge">NEXT</span>` : "";
+    return `<div class="${cls}"><div class="time">${time}${badge}</div><div class="title">${esc(e.title)}</div>${e.loc ? `<div class="loc">${esc(e.loc)}</div>` : ""}</div>`;
+  }).join("");
+}
+
+function renderUpcoming(now) {
+  const tomorrow = addDays(startOfDay(now), 1);
+  const left = eventsOn(now).filter(e => !e.allDay && !e.cancel && (e.end > e.start ? e.end : e.start) > now).length;
+  const room = Math.max(0, 4 - left);
+  const list = events.filter(e => e.start >= tomorrow && !e.cancel).slice(0, room);
+  $("upH").style.display = list.length ? "" : "none";
+  $("up").innerHTML = list.map(e => {
+    const day = e.start.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    return `<div class="t-ev"><div class="time">${day} · ${e.allDay ? "All day" : fmtTime(e.start)}</div><div class="title">${esc(e.title)}</div></div>`;
+  }).join("");
+}
+
+function renderWeek(el, monday, today) {
+  const names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  let html = "";
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(monday, i);
+    const list = eventsOn(d);
+    const cls = ["day", i > 4 && "weekend", +d === +today && "today", d < today && "past"].filter(Boolean).join(" ");
+    const max = i > 4 ? 3 : MAX_PER_DAY;
+    const shown = list.slice(0, max);
+    html += `<div class="${cls}"><div class="day-h"><span class="dow">${names[i]}</span><span class="num">${d.getDate()}</span></div><div class="evs">` +
+      shown.map(e => `<div class="ev${e.allDay ? " allday" : ""}${e.cancel ? " cancel" : ""}"><div class="time">${e.allDay ? "All day" : fmtTime(e.start)}</div><div class="title">${esc(e.title)}</div></div>`).join("") +
+      (list.length > max ? `<div class="more">+${list.length - max} more</div>` : "") +
+      `</div></div>`;
+  }
+  el.innerHTML = html;
+}
+
+function render() {
+  const now = new Date(), today = startOfDay(now), mon = mondayOf(now);
+  renderToday(now);
+  renderUpcoming(now);
+  renderWeek($("w0"), mon, today);
+  renderWeek($("w1"), addDays(mon, 7), today);
+  const f = d => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  $("range").textContent = `${f(mon)} – ${f(addDays(mon, 13))}`;
+
+  const st = $("status");
+  if (!lastOk) { st.textContent = "Can't reach calendar — retrying…"; st.className = "status stale"; }
+  else {
+    const mins = Math.round((Date.now() - lastOk) / 60e3);
+    st.textContent = `Updated ${new Date(lastOk).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    st.className = mins > 30 ? "status stale" : "status";
+    if (mins > 30) st.textContent += " · connection lost, showing saved events";
+  }
+}
+
+let lastMinute = -1, lastDay = ymd(new Date());
+function tick() {
+  const now = new Date();
+  let h = now.getHours();
+  const ap = h < 12 ? "AM" : "PM";
+  $("clock").innerHTML = `${h % 12 || 12}:${pad(now.getMinutes())}<span class="ampm">${ap}</span>`;
+  $("date").textContent = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+  if (now.getMinutes() !== lastMinute) {
+    lastMinute = now.getMinutes();
+    if (ymd(now) !== lastDay) { lastDay = ymd(now); load(); } else render();   // NOW/NEXT highlights move each minute
+    if (now.getHours() === RELOAD_HOUR && now.getMinutes() === 0) location.reload();
+  }
+}
+
+tick();
+setInterval(tick, 1000);
+load();
+setInterval(load, REFRESH_MIN * 60e3);
+</script>
 </body>
 </html>
