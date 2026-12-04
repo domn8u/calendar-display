@@ -171,6 +171,7 @@ const ICS_URL = "https://outlook.office365.com/owa/calendar/7108e71b7e124f558943
 const OWC = "https://open-web-calendar.hosted.quelltext.eu/calendar.events.json";
 const REFRESH_MIN = 5;        // how often to re-download events
 const RELOAD_HOUR = 3;        // full page reload once a day at this hour (keeps the kiosk fresh)
+const UPDATE_CHECK_MIN = 5;   // how often to check GitHub for a newer version of this page
 const MAX_PER_DAY = 6;        // events shown per day cell before "+N more"
 /* ======================================================== */
 
@@ -332,6 +333,29 @@ tick();
 setInterval(tick, 1000);
 load();
 setInterval(load, REFRESH_MIN * 60e3);
+
+/* ---- Auto-update: reload when a new version of this page is pushed ---- */
+let pageVersion = null;
+function hashText(t) { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h; }
+async function checkForUpdate() {
+  try {
+    const url = location.href.split("#")[0].split("?")[0] + "?v=" + Date.now();
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) return;                                   // offline / error: keep running
+    const text = await r.text();
+    if (!text.includes("checkForUpdate")) return;        // not a valid copy of this page
+    const v = hashText(text);
+    if (pageVersion === null) { pageVersion = v; return; }
+    if (v !== pageVersion) {
+      const last = +localStorage.getItem("li-cal-reloaded") || 0;
+      if (Date.now() - last < 10 * 60e3) return;          // never reload more than once per 10 min
+      localStorage.setItem("li-cal-reloaded", Date.now());
+      location.reload();
+    }
+  } catch (_) {}
+}
+checkForUpdate();
+setInterval(checkForUpdate, UPDATE_CHECK_MIN * 60e3);
 </script>
 </body>
 </html>
