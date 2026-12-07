@@ -132,6 +132,21 @@
   .ev.cancel { opacity: .55; }
   .ev.cancel .title { text-decoration: line-through; }
   .more { font-size: clamp(11px, .74vw, 14px); color: var(--slate); font-weight: 600; padding-left: 4px; }
+
+  /* ---------- Welcome greeting (face recognition, covers the calendar) ---------- */
+  #greeting {
+    position: fixed; inset: 0; z-index: 50;
+    background: linear-gradient(160deg, var(--charcoal) 0%, var(--charcoal) 35%, var(--li-blue) 100%);
+    color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; animation: greet-in .7s ease-out;
+  }
+  #greeting[hidden] { display: none; }
+  #greeting img { width: min(28vw, 420px); margin-bottom: 6vh; }
+  #greeting .hello { font-family: var(--head); font-style: italic; font-size: clamp(40px, 5vw, 96px); }
+  #greeting .names { font-family: var(--body); font-weight: 700; color: var(--mustard);
+    font-size: clamp(64px, 9vw, 180px); line-height: 1.05; margin-top: 1vh; }
+  #greeting .names.many { font-size: clamp(48px, 6vw, 120px); }
+  @keyframes greet-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 </style>
 </head>
 <body>
@@ -148,6 +163,7 @@
   <div class="today-h" id="upH"><span class="label">Coming Up</span><span></span></div>
   <div class="today-list up" id="up"></div>
   <div class="status" id="status">Loading calendar…</div>
+  <div class="status" id="gstatus"></div>
 </aside>
 
 <main class="main">
@@ -162,6 +178,41 @@
     <div class="grid" id="w1"></div>
   </div>
 </main>
+
+<div id="greeting" hidden>
+  <img src="img/li-logo-tagline-white.png" alt="">
+  <div class="hello">Welcome,</div>
+  <div class="names" id="gnames"></div>
+</div>
+
+<script type="module">
+/* ---- Welcome greeting: face recognition from the office-greeter repo (same site) ----
+   Shows "Welcome, <first name>" over the calendar, then returns to the calendar.
+   Add ?debug=1 to the address to see the camera and match scores. */
+const GREET_SECONDS = 20;
+const gs = document.getElementById("gstatus");
+const gname = document.getElementById("gnames");
+const onScreen = new Set();
+let hideTimer;
+function greet(names) {
+  names.forEach(n => onScreen.add(n));
+  const list = [...onScreen].map(n => n.split(" ")[0]);
+  gname.textContent = list.length > 1 ? `${list.slice(0, -1).join(", ")} & ${list.at(-1)}` : list[0];
+  gname.classList.toggle("many", list.length > 2);
+  document.getElementById("greeting").hidden = false;
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { onScreen.clear(); document.getElementById("greeting").hidden = true; }, GREET_SECONDS * 1000);
+}
+try {
+  const { startGreeter } = await import("../office-greeter/greeter-core.js");
+  // Show progress while learning faces, then stay quiet unless something goes wrong.
+  await startGreeter({ onGreet: greet, onStatus: m => { gs.textContent = /^Ready/.test(m) ? "" : `Greeter: ${m}`; } });
+} catch (e) {
+  console.error(e);
+  gs.textContent = `Greeter: ${e.message}. Retrying in 2 min.`;
+  setTimeout(() => location.reload(), 120e3);
+}
+</script>
 
 <script>
 /* ======================= SETTINGS ======================= */
