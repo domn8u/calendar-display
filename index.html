@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,600;0,700;1,700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
 <style>
   /* ===== LI BRAND (Web Style Guide, Aug 2025) ===== */
   :root {
@@ -143,11 +143,11 @@
   #greeting[hidden] { display: none; }
   #greeting img { width: min(28vw, 420px); margin-bottom: 7vh; }
   /* "Welcome, Name" on one line; shrinks to fit, and only wraps if it still can't fit */
-  #greeting .line { display: inline-block; white-space: nowrap; font-size: clamp(56px, 7.5vw, 160px); line-height: 1.15; }
+  #greeting .line { display: inline-block; white-space: nowrap; font-family: var(--head); font-style: italic;
+    font-size: clamp(56px, 6.5vw, 140px); line-height: 1.15; }
   #greeting .line.wrap { white-space: normal; max-width: 90vw; text-wrap: balance; }
-  #greeting .hello { display: inline-block; font-family: var(--head); font-style: italic; font-size: .72em; }
-  #greeting .names { display: inline-block; margin-left: .22em; font-family: var(--body); font-weight: 700;
-    font-style: italic; color: var(--mustard); }
+  #greeting .hello { display: inline-block; }
+  #greeting .names { display: inline-block; margin-left: .25em; color: var(--mustard); }
   #greeting .line.wrap .names { margin-left: 0; }
 
   /* Entry: background fades in, logo drops in, "Welcome," slides from the left, the name from the right. */
@@ -222,7 +222,7 @@ const line = box.querySelector(".line");
 const gname = document.getElementById("gnames");
 const onScreen = new Set();
 let hideTimer;
-document.fonts.load('italic 700 100px "Open Sans"').catch(() => {});   // so the first greeting measures right
+document.fonts.load('italic 400 100px Lora').catch(() => {});   // so the first greeting measures right
 
 // Keep "Welcome, Name" on one line: shrink it to fit the screen, and wrap only if it's still too long.
 function fitLine() {
@@ -238,7 +238,7 @@ function fitLine() {
 const replay = (el) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; };
 
 async function greet(names) {
-  await document.fonts.load('italic 700 100px "Open Sans"').catch(() => {});
+  await document.fonts.load('italic 400 100px Lora').catch(() => {});
   // Everything below happens before the next screen update, so nothing flashes.
   names.forEach(n => onScreen.add(n));
   const list = [...onScreen].map(n => n.split(" ")[0]);
