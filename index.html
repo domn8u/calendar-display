@@ -395,7 +395,10 @@ async function checkForUpdate() {
     if (!r.ok) return;                                   // offline / error: keep running
     const text = await r.text();
     if (!text.includes("checkForUpdate")) return;        // not a valid copy of this page
-    const v = hashText(text);
+    // Also reload when the face greeter (office-greeter repo) is updated.
+    let core = "";
+    try { const c = await fetch("../office-greeter/greeter-core.js?v=" + Date.now(), { cache: "no-store" }); if (c.ok) core = await c.text(); } catch (_) {}
+    const v = hashText(text + core);
     if (pageVersion === null) { pageVersion = v; return; }
     if (v !== pageVersion) {
       const last = +localStorage.getItem("li-cal-reloaded") || 0;
