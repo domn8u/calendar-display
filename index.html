@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&family=Open+Sans:ital,wght@0,400;0,600;0,700;1,700&display=swap" rel="stylesheet" />
 <style>
   /* ===== LI BRAND (Web Style Guide, Aug 2025) ===== */
   :root {
@@ -135,18 +135,45 @@
 
   /* ---------- Welcome greeting (face recognition, covers the calendar) ---------- */
   #greeting {
-    position: fixed; inset: 0; z-index: 50;
+    position: fixed; inset: 0; z-index: 50; overflow: hidden;
     background: linear-gradient(160deg, var(--charcoal) 0%, var(--charcoal) 35%, var(--li-blue) 100%);
     color: var(--white); display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; animation: greet-in .7s ease-out;
+    text-align: center;
   }
   #greeting[hidden] { display: none; }
-  #greeting img { width: min(28vw, 420px); margin-bottom: 6vh; }
-  #greeting .hello { font-family: var(--head); font-style: italic; font-size: clamp(40px, 5vw, 96px); }
-  #greeting .names { font-family: var(--body); font-weight: 700; color: var(--mustard);
-    font-size: clamp(64px, 9vw, 180px); line-height: 1.05; margin-top: 1vh; }
-  #greeting .names.many { font-size: clamp(48px, 6vw, 120px); }
-  @keyframes greet-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
+  #greeting img { width: min(28vw, 420px); margin-bottom: 7vh; }
+  /* "Welcome, Name" on one line; shrinks to fit, and only wraps if it still can't fit */
+  #greeting .line { display: inline-block; white-space: nowrap; font-size: clamp(56px, 7.5vw, 160px); line-height: 1.15; }
+  #greeting .line.wrap { white-space: normal; max-width: 90vw; text-wrap: balance; }
+  #greeting .hello { display: inline-block; font-family: var(--head); font-style: italic; font-size: .72em; }
+  #greeting .names { display: inline-block; margin-left: .22em; font-family: var(--body); font-weight: 700;
+    font-style: italic; color: var(--mustard); }
+  #greeting .line.wrap .names { margin-left: 0; }
+
+  /* Entry: background fades in, logo drops in, "Welcome," slides from the left, the name from the right. */
+  #greeting.in { animation: g-bg-in .5s ease-out both; }
+  #greeting.in img { animation: g-logo-in .8s cubic-bezier(.2,.7,.2,1) .15s both; }
+  #greeting.in .hello { animation: g-hello-in .8s cubic-bezier(.2,.7,.2,1) .3s both; }
+  #greeting.in .names { animation: g-name-in .9s cubic-bezier(.2,.8,.25,1) .5s both; }
+  /* Exit: name, then "Welcome,", then the logo slip away, and the calendar fades back in. */
+  #greeting.out { animation: g-bg-out .6s ease-in .35s both; }
+  #greeting.out img { animation: g-logo-out .45s ease-in .15s both; }
+  #greeting.out .hello { animation: g-hello-out .45s ease-in .08s both; }
+  #greeting.out .names { animation: g-name-out .45s ease-in both; }
+  @keyframes g-bg-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes g-bg-out { from { opacity: 1; } to { opacity: 0; } }
+  @keyframes g-logo-in { from { opacity: 0; transform: translateY(-4vh); } to { opacity: 1; transform: none; } }
+  @keyframes g-logo-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-3vh); } }
+  @keyframes g-hello-in { from { opacity: 0; transform: translateX(-8vw); } to { opacity: 1; transform: none; } }
+  @keyframes g-hello-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(-6vw); } }
+  @keyframes g-name-in { from { opacity: 0; transform: translateX(8vw) scale(.96); filter: blur(10px); }
+    to { opacity: 1; transform: none; filter: none; } }
+  @keyframes g-name-out { from { opacity: 1; transform: none; filter: none; }
+    to { opacity: 0; transform: translateX(6vw); filter: blur(8px); } }
+  @media (prefers-reduced-motion: reduce) {
+    #greeting.in *, #greeting.out * { animation-name: g-bg-in !important; }
+    #greeting.out * { animation-name: g-bg-out !important; }
+  }
 </style>
 </head>
 <body>
@@ -181,8 +208,7 @@
 
 <div id="greeting" hidden>
   <img src="img/li-logo-tagline-white.png" alt="">
-  <div class="hello">Welcome,</div>
-  <div class="names" id="gnames"></div>
+  <div class="line"><span class="hello">Welcome,</span><span class="names" id="gnames"></span></div>
 </div>
 
 <script type="module">
@@ -191,18 +217,43 @@
    Add ?debug=1 to the address to see the camera and match scores. */
 const GREET_SECONDS = 20;
 const gs = document.getElementById("gstatus");
+const box = document.getElementById("greeting");
+const line = box.querySelector(".line");
 const gname = document.getElementById("gnames");
 const onScreen = new Set();
 let hideTimer;
-function greet(names) {
+document.fonts.load('italic 700 100px "Open Sans"').catch(() => {});   // so the first greeting measures right
+
+// Keep "Welcome, Name" on one line: shrink it to fit the screen, and wrap only if it's still too long.
+function fitLine() {
+  line.classList.remove("wrap"); line.style.fontSize = "";
+  const max = innerWidth * 0.9, w = line.offsetWidth;
+  if (w <= max) return;
+  const base = parseFloat(getComputedStyle(line).fontSize);
+  const size = Math.max(40, base * 0.4, base * max / w);   // big crowds wrap rather than shrink to nothing
+  line.style.fontSize = `${size}px`;
+  if (line.offsetWidth > max) line.classList.add("wrap");
+}
+// Restart an element's CSS animation.
+const replay = (el) => { el.style.animation = "none"; void el.offsetWidth; el.style.animation = ""; };
+
+async function greet(names) {
+  await document.fonts.load('italic 700 100px "Open Sans"').catch(() => {});
+  // Everything below happens before the next screen update, so nothing flashes.
   names.forEach(n => onScreen.add(n));
   const list = [...onScreen].map(n => n.split(" ")[0]);
   gname.textContent = list.length > 1 ? `${list.slice(0, -1).join(", ")} & ${list.at(-1)}` : list[0];
-  gname.classList.toggle("many", list.length > 2);
-  document.getElementById("greeting").hidden = false;
+  const showing = !box.hidden && box.classList.contains("in");
+  box.hidden = false;
+  fitLine();
+  if (showing) replay(gname);                        // someone else arrived: bring the names in again
+  else { box.classList.remove("in", "out"); void box.offsetWidth; box.classList.add("in"); }
   clearTimeout(hideTimer);
-  hideTimer = setTimeout(() => { onScreen.clear(); document.getElementById("greeting").hidden = true; }, GREET_SECONDS * 1000);
+  hideTimer = setTimeout(() => { onScreen.clear(); box.classList.remove("in"); box.classList.add("out"); }, GREET_SECONDS * 1000);
 }
+box.addEventListener("animationend", (e) => {
+  if (e.target === box && box.classList.contains("out")) { box.hidden = true; box.classList.remove("out"); }
+});
 try {
   const { startGreeter } = await import("../office-greeter/greeter-core.js?v=" + Date.now())  /* always the newest version */;
   // Show progress while learning faces, then stay quiet unless something goes wrong.
