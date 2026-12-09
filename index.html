@@ -204,7 +204,7 @@ function greet(names) {
   hideTimer = setTimeout(() => { onScreen.clear(); document.getElementById("greeting").hidden = true; }, GREET_SECONDS * 1000);
 }
 try {
-  const { startGreeter } = await import("../office-greeter/greeter-core.js");
+  const { startGreeter } = await import("../office-greeter/greeter-core.js?v=" + Date.now())  /* always the newest version */;
   // Show progress while learning faces, then stay quiet unless something goes wrong.
   await startGreeter({ onGreet: greet, onStatus: m => { gs.textContent = /^Ready/.test(m) ? "" : `Greeter: ${m}`; } });
 } catch (e) {
